@@ -1,0 +1,142 @@
+version: '3.9'
+
+# =============================================================================
+# AMEE - Local Development Infrastructure
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL Database
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: amee_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: amee_user
+      POSTGRES_PASSWORD: amee_password
+      POSTGRES_DB: amee_db
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U amee_user -d amee_db']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - amee_network
+
+  # ---------------------------------------------------------------------------
+  # Redis - Queue + Cache
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: amee_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass amee_redis_dev_password
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'amee_redis_dev_password', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - amee_network
+
+  # ---------------------------------------------------------------------------
+  # MinIO - S3-Compatible Storage (local dev)
+  # ---------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: amee_minio
+    restart: unless-stopped
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: amee_minio_user
+      MINIO_ROOT_PASSWORD: amee_minio_password
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - amee_network
+
+  # ---------------------------------------------------------------------------
+  # NestJS API
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      target: development
+    container_name: amee_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://amee_user:amee_password@postgres:5432/amee_db?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: amee_redis_dev_password
+      AWS_S3_ENDPOINT: http://minio:9000
+    ports:
+      - '3001:3001'
+    volumes:
+      - ./apps/api/src:/app/src:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - amee_network
+
+  # ---------------------------------------------------------------------------
+  # Next.js Web App
+  # ---------------------------------------------------------------------------
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: development
+    container_name: amee_web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./apps/web/src:/app/src:ro
+    depends_on:
+      - api
+    networks:
+      - amee_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+
+networks:
+  amee_network:
+    driver: bridge

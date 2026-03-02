@@ -1,0 +1,400 @@
+// =============================================================================
+// AMEE - Prisma Database Schema
+// Multi-tenant, SOC2-ready, normalized design
+// =============================================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_INVITE
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  PROCESSING
+  FAILED
+}
+
+enum MeetingSource {
+  ZOOM
+  GOOGLE_MEET
+  TEAMS
+  MANUAL
+}
+
+enum TranscriptStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum ActionItemStatus {
+  PENDING_REVIEW   // Awaiting human confirmation
+  APPROVED         // Confirmed by user
+  EDITED           // Modified then approved
+  REJECTED         // Dismissed
+  PUSHED           // Sent to Asana
+  PUSH_FAILED      // Asana push failed
+}
+
+enum ReminderType {
+  DAILY_DIGEST
+  DUE_TOMORROW
+  OVERDUE
+  CUSTOM
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum IntegrationType {
+  GOOGLE_CALENDAR
+  ZOOM
+  ASANA
+  JIRA
+  SLACK
+}
+
+enum IntegrationStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+  ERROR
+}
+
+enum AuditAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  OAUTH_CONNECT
+  OAUTH_REVOKE
+  TASK_APPROVE
+  TASK_REJECT
+  TASK_EDIT
+  TASK_PUSH
+  BOT_TOGGLE
+}
+
+// =============================================================================
+// ORGANIZATION (Tenant Root)
+// =============================================================================
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  domain    String?  @unique
+  logoUrl   String?
+
+  // Configuration
+  botEnabled           Boolean  @default(true)
+  dataRetentionDays    Int      @default(365)
+  maxMembers           Int      @default(10)
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  users        User[]
+  meetings     Meeting[]
+  integrations Integration[]
+  auditLogs    AuditLog[]
+
+  @@index([slug])
+  @@index([domain])
+  @@map("organizations")
+}
+
+// =============================================================================
+// USERS
+// =============================================================================
+
+model User {
+  id             String     @id @default(uuid())
+  organizationId String
+  email          String
+  name           String
+  avatarUrl      String?
+  role           UserRole   @default(MEMBER)
+  status         UserStatus @default(ACTIVE)
+
+  // Google OAuth identity
+  googleId       String?    @unique
+
+  // Notification preferences
+  notifyDailyDigest   Boolean @default(true)
+  notifyDueTomorrow   Boolean @default(true)
+  notifyOverdue       Boolean @default(true)
+  notifyEmailEnabled  Boolean @default(true)
+
+  // Timestamps
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  // Relations
+  organization  Organization   @relation(fields: [organizationId], references: [id])
+  actionItems   ActionItem[]   @relation("AssignedTo")
+  ownedMeetings Meeting[]      @relation("MeetingOrganizer")
+  reminders     Reminder[]
+  auditLogs     AuditLog[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId])
+  @@index([email])
+  @@index([googleId])
+  @@map("users")
+}
+
+// =============================================================================
+// INTEGRATIONS (Encrypted OAuth tokens per org per type)
+// =============================================================================
+
+model Integration {
+  id             String            @id @default(uuid())
+  organizationId String
+  type           IntegrationType
+  status         IntegrationStatus @default(ACTIVE)
+
+  // Encrypted OAuth tokens
+  accessTokenEnc  String   // AES-256-GCM encrypted
+  refreshTokenEnc String?  // AES-256-GCM encrypted
+  tokenExpiresAt  DateTime?
+
+  // Integration-specific metadata (e.g., Asana workspace ID)
+  metadata Json @default("{}")
+
+  // Timestamps
+  connectedAt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  revokedAt   DateTime?
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, type])
+  @@index([organizationId])
+  @@map("integrations")
+}
+
+// =============================================================================
+// MEETINGS
+// =============================================================================
+
+model Meeting {
+  id             String        @id @default(uuid())
+  organizationId String
+  organizerId    String
+  externalId     String?       // Zoom meeting ID / Google Calendar event ID
+  source         MeetingSource
+  status         MeetingStatus @default(SCHEDULED)
+  title          String
+  description    String?
+  startTime      DateTime
+  endTime        DateTime?
+  timezone       String        @default("UTC")
+  attendees      Json          @default("[]")  // [{ name, email }]
+  botJoined      Boolean       @default(false)
+  botJoinedAt    DateTime?
+
+  // Timestamps
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id])
+  organizer    User         @relation("MeetingOrganizer", fields: [organizerId], references: [id])
+  transcript   Transcript?
+  actionItems  ActionItem[]
+
+  @@index([organizationId])
+  @@index([organizerId])
+  @@index([externalId])
+  @@index([startTime])
+  @@index([organizationId, status])
+  @@map("meetings")
+}
+
+// =============================================================================
+// TRANSCRIPTS
+// =============================================================================
+
+model Transcript {
+  id        String           @id @default(uuid())
+  meetingId String           @unique
+  status    TranscriptStatus @default(PENDING)
+
+  // Content stored in S3, path here
+  s3Key            String?  // Encrypted at rest in S3
+  rawWordCount     Int?
+  durationSeconds  Int?
+
+  // Speaker-attributed segments (stored inline for fast access on small transcripts)
+  // Large transcripts stored entirely in S3
+  speakerSegments Json @default("[]")
+  // [{ speaker: string, startMs: number, endMs: number, text: string }]
+
+  // Processing metadata
+  extractionJobId String?
+  processingError String?
+
+  // Timestamps
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  processedAt DateTime?
+
+  // Relations
+  meeting     Meeting      @relation(fields: [meetingId], references: [id])
+  actionItems ActionItem[]
+
+  @@index([meetingId])
+  @@index([status])
+  @@map("transcripts")
+}
+
+// =============================================================================
+// ACTION ITEMS
+// =============================================================================
+
+model ActionItem {
+  id             String           @id @default(uuid())
+  organizationId String
+  meetingId      String
+  transcriptId   String?
+  assigneeId     String?
+
+  // Core fields
+  title               String
+  description         String?
+  assigneeEmail       String?   // For attribution before user linking
+  assigneeName        String?
+  deadline            DateTime?
+  status              ActionItemStatus @default(PENDING_REVIEW)
+
+  // AI extraction metadata
+  confidenceScore     Float    // 0.0 - 1.0
+  promptVersion       String   // Tracks which prompt produced this
+  transcriptReference String?  // Quote from transcript supporting this item
+  extractedAt         DateTime?
+
+  // Human edit tracking
+  originalTitle    String?  // Before edit
+  originalDeadline DateTime?
+  editedAt         DateTime?
+  editedByUserId   String?
+
+  // Asana push status
+  asanaTaskId      String?
+  asanaTaskUrl     String?
+  pushedAt         DateTime?
+  pushError        String?
+
+  // Timestamps
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  meeting    Meeting     @relation(fields: [meetingId], references: [id])
+  transcript Transcript? @relation(fields: [transcriptId], references: [id])
+  assignee   User?       @relation("AssignedTo", fields: [assigneeId], references: [id])
+  reminders  Reminder[]
+
+  @@index([organizationId])
+  @@index([meetingId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([deadline])
+  @@index([organizationId, status])
+  @@index([organizationId, deadline])
+  @@map("action_items")
+}
+
+// =============================================================================
+// REMINDERS
+// =============================================================================
+
+model Reminder {
+  id           String         @id @default(uuid())
+  userId       String
+  actionItemId String?
+  type         ReminderType
+  status       ReminderStatus @default(PENDING)
+  scheduledFor DateTime
+  sentAt       DateTime?
+  failureReason String?
+
+  // Relations
+  user       User        @relation(fields: [userId], references: [id])
+  actionItem ActionItem? @relation(fields: [actionItemId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([scheduledFor, status])
+  @@index([actionItemId])
+  @@map("reminders")
+}
+
+// =============================================================================
+// AUDIT LOGS (SOC2 compliance)
+// =============================================================================
+
+model AuditLog {
+  id             String      @id @default(uuid())
+  organizationId String
+  userId         String?
+  action         AuditAction
+  resourceType   String
+  resourceId     String?
+  metadata       Json        @default("{}")
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime    @default(now())
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User?        @relation(fields: [userId], references: [id])
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
+  @@index([organizationId, createdAt])
+  @@map("audit_logs")
+}

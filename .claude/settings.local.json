@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --version && npm --version && docker --version && docker-compose --version 2>&1)",
+      "Bash(node:*)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly\" && docker compose up -d postgres redis minio 2>&1)",
+      "Bash(docker ps:*)",
+      "Bash(docker exec:*)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npm install 2>&1)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npm install --legacy-peer-deps 2>&1)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/web\" && npm install --legacy-peer-deps 2>&1)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npx prisma generate 2>&1)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npx prisma migrate dev --name init 2>&1)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npx nest build 2>&1)",
+      "Bash(curl:*)",
+      "Bash(ls:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npx tsc --noEmit 2>&1)",
+      "Bash(lsof:*)"
+    ]
+  }
+}
