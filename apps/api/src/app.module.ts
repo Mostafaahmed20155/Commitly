@@ -14,6 +14,10 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
 import { ActionItemsModule } from './modules/action-items/action-items.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AsanaModule } from './modules/integrations/asana/asana.module';
+import { GoogleCalendarModule } from './modules/integrations/google-calendar/google-calendar.module';
+import { ZoomIntegrationModule } from './modules/integrations/zoom/zoom.module';
+import { SlackModule } from './modules/integrations/slack/slack.module';
+import { JiraModule } from './modules/integrations/jira/jira.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 // Workers
@@ -72,6 +76,10 @@ import { HealthController } from './health/health.controller';
     ActionItemsModule,
     AiModule,
     AsanaModule,
+    GoogleCalendarModule,
+    ZoomIntegrationModule,
+    SlackModule,
+    JiraModule,
     DashboardModule,
   ],
   controllers: [HealthController],

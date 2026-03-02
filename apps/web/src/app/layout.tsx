@@ -3,7 +3,7 @@ import './globals.css';
 import { Providers } from './providers';
 
 export const metadata: Metadata = {
-  title: 'AMEE — AI Meeting Execution Engine',
+  title: 'Commitly — AI Meeting Execution Engine',
   description: 'Convert meeting discussions into trackable execution',
 };
 

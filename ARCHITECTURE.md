@@ -1,10 +1,10 @@
-# AMEE — System Architecture
+# Commitly — System Architecture
 
 ## System Architecture Diagram
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                          AMEE Production Architecture                        │
+│                          Commitly Production Architecture                        │
 └─────────────────────────────────────────────────────────────────────────────┘
 
  ┌──────────────┐   HTTPS    ┌──────────────────────────────────────────────┐

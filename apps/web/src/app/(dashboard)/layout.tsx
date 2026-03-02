@@ -113,7 +113,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               letterSpacing: '-0.02em',
             }}
           >
-            AMEE
+            Commitly
           </span>
         </div>
 

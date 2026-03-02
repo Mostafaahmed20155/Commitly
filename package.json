@@ -1,8 +1,8 @@
 {
-  "name": "amee",
+  "name": "commitly",
   "version": "1.0.0",
   "private": true,
-  "description": "AI Meeting Execution Engine - Production SaaS Platform",
+  "description": "Commitly - AI Meeting Execution Engine",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -28,6 +28,7 @@
     "@typescript-eslint/parser": "^7.0.0",
     "eslint": "^8.57.0"
   },
+  "packageManager": "npm@11.5.1",
   "engines": {
     "node": ">=20.0.0",
     "npm": ">=10.0.0"

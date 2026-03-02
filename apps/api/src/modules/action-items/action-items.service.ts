@@ -261,7 +261,7 @@ export class ActionItemsService {
     if (item.meeting?.title) parts.push(`Meeting: ${item.meeting.title}`);
     if (item.meeting?.startTime) parts.push(`Date: ${item.meeting.startTime.toLocaleDateString()}`);
     if (item.transcriptReference) parts.push(`\nSource:\n"${item.transcriptReference}"`);
-    parts.push('\n\nCreated by AMEE — AI Meeting Execution Engine');
+    parts.push('\n\nCreated by Commitly');
     return parts.join('\n');
   }
 }

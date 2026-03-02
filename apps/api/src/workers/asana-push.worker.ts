@@ -51,7 +51,7 @@ export class AsanaPushWorker extends WorkerHost {
           item.description || '',
           item.meeting ? `\nMeeting: ${item.meeting.title}` : '',
           item.transcriptReference ? `\nSource: "${item.transcriptReference}"` : '',
-          '\n\nCreated by AMEE',
+          '\n\nCreated by Commitly',
         ].join(''),
         due_on: item.deadline ? item.deadline.toISOString().split('T')[0] : undefined,
         projects: [asanaProjectGid],

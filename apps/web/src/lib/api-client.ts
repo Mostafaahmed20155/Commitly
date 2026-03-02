@@ -3,7 +3,7 @@ import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 /**
- * Singleton Axios instance for the AMEE API.
+ * Singleton Axios instance for the Commitly API.
  * Handles authentication token injection and 401 refresh.
  */
 class ApiClient {
@@ -48,6 +48,14 @@ class ApiClient {
 
   getToken(): string | null {
     return this.accessToken;
+  }
+
+  async register(name: string, email: string, password: string) {
+    return this.client.post<{ accessToken: string; refreshToken: string; user: { id: string; email: string; name: string; role: string; organizationId: string; organizationName: string } }>('/auth/register', { name, email, password });
+  }
+
+  async login(email: string, password: string) {
+    return this.client.post<{ accessToken: string; refreshToken: string; user: { id: string; email: string; name: string; role: string; organizationId: string; organizationName: string } }>('/auth/login', { email, password });
   }
 
   get<T>(url: string, config?: AxiosRequestConfig) {

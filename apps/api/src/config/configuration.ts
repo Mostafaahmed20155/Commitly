@@ -14,6 +14,9 @@ export interface AppConfig {
   openai: { apiKey: string; model: string; maxRetries: number; timeoutMs: number };
   asana: { clientId: string; clientSecret: string; redirectUri: string };
   zoom: { clientId: string; clientSecret: string; redirectUri: string; webhookSecret: string };
+  slack: { clientId: string; clientSecret: string; redirectUri: string };
+  jira: { clientId: string; clientSecret: string; redirectUri: string };
+  googleCalendar: { callbackUrl: string };
   aws: { region: string; accessKeyId: string; secretAccessKey: string; s3Bucket: string; s3Endpoint?: string };
   email: { provider: string; sendgridApiKey: string; fromAddress: string; fromName: string };
   throttle: { ttl: number; limit: number };
@@ -64,6 +67,19 @@ export const configurationFactory = (): AppConfig => ({
     redirectUri: process.env.ZOOM_REDIRECT_URI!,
     webhookSecret: process.env.ZOOM_WEBHOOK_SECRET!,
   },
+  slack: {
+    clientId: process.env.SLACK_CLIENT_ID || '',
+    clientSecret: process.env.SLACK_CLIENT_SECRET || '',
+    redirectUri: process.env.SLACK_REDIRECT_URI || '',
+  },
+  jira: {
+    clientId: process.env.JIRA_CLIENT_ID || '',
+    clientSecret: process.env.JIRA_CLIENT_SECRET || '',
+    redirectUri: process.env.JIRA_REDIRECT_URI || '',
+  },
+  googleCalendar: {
+    callbackUrl: process.env.GOOGLE_CALENDAR_CALLBACK_URL || 'http://localhost:3001/api/v1/integrations/google-calendar/callback',
+  },
   aws: {
     region: process.env.AWS_REGION || 'us-east-1',
     accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
@@ -75,7 +91,7 @@ export const configurationFactory = (): AppConfig => ({
     provider: process.env.EMAIL_PROVIDER || 'sendgrid',
     sendgridApiKey: process.env.SENDGRID_API_KEY!,
     fromAddress: process.env.EMAIL_FROM_ADDRESS!,
-    fromName: process.env.EMAIL_FROM_NAME || 'AMEE',
+    fromName: process.env.EMAIL_FROM_NAME || 'Commitly',
   },
   throttle: {
     ttl: parseInt(process.env.THROTTLE_TTL || '60', 10),
@@ -109,6 +125,13 @@ export const validationSchema = Joi.object({
   ZOOM_CLIENT_SECRET: Joi.string().required(),
   ZOOM_REDIRECT_URI: Joi.string().uri().required(),
   ZOOM_WEBHOOK_SECRET: Joi.string().required(),
+  SLACK_CLIENT_ID: Joi.string().optional().allow(''),
+  SLACK_CLIENT_SECRET: Joi.string().optional().allow(''),
+  SLACK_REDIRECT_URI: Joi.string().uri().optional().allow(''),
+  JIRA_CLIENT_ID: Joi.string().optional().allow(''),
+  JIRA_CLIENT_SECRET: Joi.string().optional().allow(''),
+  JIRA_REDIRECT_URI: Joi.string().uri().optional().allow(''),
+  GOOGLE_CALENDAR_CALLBACK_URL: Joi.string().uri().optional().allow(''),
   AWS_REGION: Joi.string().default('us-east-1'),
   AWS_ACCESS_KEY_ID: Joi.string().required(),
   AWS_SECRET_ACCESS_KEY: Joi.string().required(),

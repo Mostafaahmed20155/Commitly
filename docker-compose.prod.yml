@@ -1,7 +1,7 @@
 version: '3.9'
 
 # =============================================================================
-# AMEE - Production Infrastructure
+# Commitly - Production Infrastructure
 # Usage: docker-compose -f docker-compose.prod.yml up -d
 # =============================================================================
 

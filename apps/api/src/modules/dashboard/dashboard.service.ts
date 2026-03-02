@@ -86,11 +86,11 @@ export class DashboardService {
           COUNT(ai.id) AS count,
           COUNT(CASE WHEN ai.status IN ('PUSHED', 'APPROVED', 'EDITED') THEN 1 END) AS completed_count
         FROM action_items ai
-        JOIN users u ON u.id = ai.assignee_id
+        JOIN users u ON u.id = ai."assigneeId"
         WHERE
-          ai.organization_id = ${organizationId}
-          AND ai.deleted_at IS NULL
-          AND ai.assignee_id IS NOT NULL
+          ai."organizationId" = ${organizationId}
+          AND ai."deletedAt" IS NULL
+          AND ai."assigneeId" IS NOT NULL
         GROUP BY u.id, u.name
         ORDER BY count DESC
         LIMIT 10
@@ -108,24 +108,24 @@ export class DashboardService {
       this.prisma.$queryRaw<Array<{
         id: string;
         title: string;
-        start_time: Date;
+        startTime: Date;
         action_item_count: bigint;
         pending_count: bigint;
       }>>`
         SELECT
           m.id,
           m.title,
-          m.start_time,
+          m."startTime",
           COUNT(ai.id) AS action_item_count,
           COUNT(CASE WHEN ai.status = 'PENDING_REVIEW' THEN 1 END) AS pending_count
         FROM meetings m
-        LEFT JOIN action_items ai ON ai.meeting_id = m.id AND ai.deleted_at IS NULL
+        LEFT JOIN action_items ai ON ai."meetingId" = m.id AND ai."deletedAt" IS NULL
         WHERE
-          m.organization_id = ${organizationId}
-          AND m.deleted_at IS NULL
+          m."organizationId" = ${organizationId}
+          AND m."deletedAt" IS NULL
           AND m.status = 'COMPLETED'
-        GROUP BY m.id, m.title, m.start_time
-        ORDER BY m.start_time DESC
+        GROUP BY m.id, m.title, m."startTime"
+        ORDER BY m."startTime" DESC
         LIMIT 10
       `,
     ]);
@@ -156,7 +156,7 @@ export class DashboardService {
       recentMeetings: recentMeetings.map((m) => ({
         id: m.id,
         title: m.title,
-        startTime: m.start_time,
+        startTime: m.startTime,
         actionItemCount: Number(m.action_item_count),
         pendingCount: Number(m.pending_count),
       })),

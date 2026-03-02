@@ -14,6 +14,8 @@ interface IntegrationStatus {
   asana: boolean;
   zoom: boolean;
   googleCalendar: boolean;
+  slack: boolean;
+  jira: boolean;
 }
 
 function Spinner({ size = 20 }: { size?: number }) {
@@ -70,13 +72,18 @@ function SettingsContent() {
   const searchParams = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
 
-  // Check if we just came back from an OAuth flow
   useEffect(() => {
     const connected = searchParams.get('connected');
-    if (connected === 'asana') {
-      setToast('Asana connected successfully!');
+    const toastMessages: Record<string, string> = {
+      asana: 'Asana connected successfully!',
+      zoom: 'Zoom connected successfully!',
+      'google-calendar': 'Google Calendar connected successfully!',
+      slack: 'Slack connected successfully!',
+      jira: 'Jira connected successfully!',
+    };
+    if (connected && toastMessages[connected]) {
+      setToast(toastMessages[connected]);
       queryClient.invalidateQueries({ queryKey: ['integration-status'] });
-      // Clear query param without reload
       window.history.replaceState({}, '', '/settings');
     }
   }, [searchParams, queryClient]);
@@ -84,13 +91,19 @@ function SettingsContent() {
   const { data: status, isLoading: statusLoading } = useQuery<IntegrationStatus>({
     queryKey: ['integration-status'],
     queryFn: async () => {
-      const [asanaRes] = await Promise.allSettled([
+      const [asanaRes, zoomRes, gcalRes, slackRes, jiraRes] = await Promise.allSettled([
         apiClient.get<{ connected: boolean }>('/integrations/asana/status'),
+        apiClient.get<{ connected: boolean }>('/integrations/zoom/status'),
+        apiClient.get<{ connected: boolean }>('/integrations/google-calendar/status'),
+        apiClient.get<{ connected: boolean }>('/integrations/slack/status'),
+        apiClient.get<{ connected: boolean }>('/integrations/jira/status'),
       ]);
       return {
         asana: asanaRes.status === 'fulfilled' ? asanaRes.value.data.connected : false,
-        zoom: false,
-        googleCalendar: true, // Google is always connected via OAuth login
+        zoom: zoomRes.status === 'fulfilled' ? zoomRes.value.data.connected : false,
+        googleCalendar: gcalRes.status === 'fulfilled' ? gcalRes.value.data.connected : false,
+        slack: slackRes.status === 'fulfilled' ? slackRes.value.data.connected : false,
+        jira: jiraRes.status === 'fulfilled' ? jiraRes.value.data.connected : false,
       };
     },
   });
@@ -100,6 +113,38 @@ function SettingsContent() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['integration-status'] });
       setToast('Asana disconnected.');
+    },
+  });
+
+  const disconnectZoom = useMutation({
+    mutationFn: () => apiClient.delete('/integrations/zoom/disconnect'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['integration-status'] });
+      setToast('Zoom disconnected.');
+    },
+  });
+
+  const disconnectGoogleCalendar = useMutation({
+    mutationFn: () => apiClient.delete('/integrations/google-calendar/disconnect'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['integration-status'] });
+      setToast('Google Calendar disconnected.');
+    },
+  });
+
+  const disconnectSlack = useMutation({
+    mutationFn: () => apiClient.delete('/integrations/slack/disconnect'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['integration-status'] });
+      setToast('Slack disconnected.');
+    },
+  });
+
+  const disconnectJira = useMutation({
+    mutationFn: () => apiClient.delete('/integrations/jira/disconnect'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['integration-status'] });
+      setToast('Jira disconnected.');
     },
   });
 
@@ -120,6 +165,24 @@ function SettingsContent() {
       onDisconnect: () => disconnectAsana.mutate(),
       disconnecting: disconnectAsana.isPending,
       badge: status?.asana ? 'Connected' : 'Not connected',
+      openUrl: 'https://app.asana.com',
+    },
+    {
+      key: 'googleCalendar',
+      name: 'Google Calendar',
+      description: 'Sync meeting schedules and attach transcripts to calendar events.',
+      logo: (
+        <svg width="28" height="28" viewBox="0 0 50 50" fill="none">
+          <rect x="6" y="6" width="38" height="38" rx="4" fill="white" stroke="#E5E5E5" />
+          <rect x="6" y="14" width="38" height="6" fill="#4285F4" />
+          <text x="25" y="36" textAnchor="middle" fontSize="16" fontWeight="700" fill="#1A73E8">G</text>
+        </svg>
+      ),
+      connected: status?.googleCalendar ?? false,
+      connectUrl: `${API_URL}/api/v1/integrations/google-calendar/connect`,
+      onDisconnect: () => disconnectGoogleCalendar.mutate(),
+      disconnecting: disconnectGoogleCalendar.isPending,
+      badge: status?.googleCalendar ? 'Connected' : 'Not connected',
     },
     {
       key: 'zoom',
@@ -133,28 +196,41 @@ function SettingsContent() {
       ),
       connected: status?.zoom ?? false,
       connectUrl: `${API_URL}/api/v1/integrations/zoom/connect`,
-      onDisconnect: undefined,
-      disconnecting: false,
-      badge: 'Coming soon',
-      disabled: true,
+      onDisconnect: () => disconnectZoom.mutate(),
+      disconnecting: disconnectZoom.isPending,
+      badge: status?.zoom ? 'Connected' : 'Not connected',
     },
     {
-      key: 'googleCalendar',
-      name: 'Google Calendar',
-      description: 'Sync meeting schedules and attach transcripts to calendar events.',
+      key: 'slack',
+      name: 'Slack',
+      description: 'Send action item summaries and reminders to Slack channels.',
       logo: (
         <svg width="28" height="28" viewBox="0 0 50 50" fill="none">
-          <rect x="6" y="6" width="38" height="38" rx="4" fill="white" stroke="#E5E5E5" />
-          <rect x="6" y="14" width="38" height="6" fill="#4285F4" />
-          <text x="25" y="36" textAnchor="middle" fontSize="16" fontWeight="700" fill="#1A73E8">G</text>
+          <rect width="50" height="50" rx="12" fill="#4A154B" />
+          <path d="M19 13a4 4 0 0 1 4 4v10a4 4 0 0 1-8 0V17a4 4 0 0 1 4-4zm12 12a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0v-4a4 4 0 0 1 4-4zM13 25a4 4 0 0 1 4 4h-4v-4zm24-12a4 4 0 0 1-4 4h-4a4 4 0 0 1 4-4h4zm-18 0h4v4h-4v-4z" fill="white" />
         </svg>
       ),
-      connected: status?.googleCalendar ?? true,
-      connectUrl: '#',
-      onDisconnect: undefined,
-      disconnecting: false,
-      badge: 'Connected via Google',
-      readOnly: true,
+      connected: status?.slack ?? false,
+      connectUrl: `${API_URL}/api/v1/integrations/slack/connect`,
+      onDisconnect: () => disconnectSlack.mutate(),
+      disconnecting: disconnectSlack.isPending,
+      badge: status?.slack ? 'Connected' : 'Not connected',
+    },
+    {
+      key: 'jira',
+      name: 'Jira',
+      description: 'Create Jira issues from approved action items automatically.',
+      logo: (
+        <svg width="28" height="28" viewBox="0 0 50 50" fill="none">
+          <rect width="50" height="50" rx="12" fill="#0052CC" />
+          <path d="M25 8L12 21l7 7 6-6 6 6 7-7L25 8zm0 18l-6 6 6 6 6-6-6-6z" fill="white" />
+        </svg>
+      ),
+      connected: status?.jira ?? false,
+      connectUrl: `${API_URL}/api/v1/integrations/jira/connect`,
+      onDisconnect: () => disconnectJira.mutate(),
+      disconnecting: disconnectJira.isPending,
+      badge: status?.jira ? 'Connected' : 'Not connected',
     },
   ];
 
@@ -249,7 +325,6 @@ function SettingsContent() {
                 <div
                   key={integration.key}
                   className={`integration-card${isConnected ? ' connected' : ''}`}
-                  style={{ opacity: integration.disabled ? 0.6 : 1 }}
                 >
                   {/* Logo */}
                   <div
@@ -295,15 +370,11 @@ function SettingsContent() {
 
                   {/* Action */}
                   <div style={{ flexShrink: 0 }}>
-                    {integration.readOnly ? (
-                      <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>Auto-connected</span>
-                    ) : integration.disabled ? (
-                      <span className="badge badge-purple">Soon</span>
-                    ) : isConnected ? (
+                    {isConnected ? (
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        {integration.key === 'asana' && (
+                        {'openUrl' in integration && (
                           <a
-                            href="https://app.asana.com"
+                            href={integration.openUrl as string}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="btn-ghost"

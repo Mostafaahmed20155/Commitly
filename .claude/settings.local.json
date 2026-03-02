@@ -17,7 +17,18 @@
       "Bash(head:*)",
       "Bash(tail:*)",
       "Bash(cd \"/c/Users/mosta/OneDrive - Ridge point/Desktop/Commitly/Commitly/apps/api\" && npx tsc --noEmit 2>&1)",
-      "Bash(lsof:*)"
+      "Bash(lsof:*)",
+      "Bash(open:*)",
+      "Bash(npm install:*)",
+      "Bash(docker-compose up:*)",
+      "Bash(docker stop:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npm run:*)",
+      "Bash(pkill:*)",
+      "Bash(npx tsc:*)",
+      "Bash(/Users/mostafasaad/Commitly/Commitly/apps/api/.env:*)",
+      "Bash(kill:*)",
+      "Bash(cat:*)"
     ]
   }
 }

@@ -1,5 +1,5 @@
 # =============================================================================
-# AMEE Web — Multi-stage Dockerfile
+# Commitly Web — Multi-stage Dockerfile
 # =============================================================================
 
 FROM node:20-alpine AS base

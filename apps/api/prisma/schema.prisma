@@ -1,5 +1,5 @@
 // =============================================================================
-// AMEE - Prisma Database Schema
+// Commitly - Prisma Database Schema
 // Multi-tenant, SOC2-ready, normalized design
 // =============================================================================
 
@@ -152,6 +152,9 @@ model User {
 
   // Google OAuth identity
   googleId       String?    @unique
+
+  // Password auth
+  passwordHash   String?
 
   // Notification preferences
   notifyDailyDigest   Boolean @default(true)

@@ -36,7 +36,7 @@ export class EmailService {
   constructor(private readonly config: ConfigService) {
     const apiKey = this.config.get<string>('email.sendgridApiKey');
     this.fromEmail = this.config.get<string>('email.fromAddress')!;
-    this.fromName = this.config.get<string>('email.fromName') || 'AMEE';
+    this.fromName = this.config.get<string>('email.fromName') || 'Commitly';
 
     sgMail.setApiKey(apiKey!);
   }
@@ -73,7 +73,7 @@ export class EmailService {
 
     await this.send({
       to,
-      subject: `AMEE Daily Digest — ${new Date().toLocaleDateString()}`,
+      subject: `Commitly Daily Digest — ${new Date().toLocaleDateString()}`,
       html: `
         <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
           <h2>Good morning, ${data.userName}!</h2>

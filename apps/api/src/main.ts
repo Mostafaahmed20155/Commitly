@@ -63,8 +63,8 @@ async function bootstrap() {
   // Swagger documentation (non-production)
   if (nodeEnv !== 'production') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('AMEE API')
-      .setDescription('AI Meeting Execution Engine — REST API')
+      .setTitle('Commitly API')
+      .setDescription('Commitly — REST API')
       .setVersion('1.0')
       .addBearerAuth()
       .addTag('auth', 'Authentication')
@@ -84,13 +84,13 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   await app.listen(port);
-  console.log(`AMEE API running on port ${port} [${nodeEnv}]`);
+  console.log(`Commitly API running on port ${port} [${nodeEnv}]`);
   if (nodeEnv !== 'production') {
     console.log(`Swagger docs: http://localhost:${port}/api/docs`);
   }
 }
 
 bootstrap().catch((err) => {
-  console.error('Failed to start AMEE API:', err);
+  console.error('Failed to start Commitly API:', err);
   process.exit(1);
 });

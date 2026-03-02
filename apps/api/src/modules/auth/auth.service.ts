@@ -1,9 +1,12 @@
-import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, ForbiddenException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { User, UserRole } from '@prisma/client';
 import { JwtPayload } from './strategies/jwt.strategy';
+import * as bcrypt from 'bcrypt';
+import { RegisterDto } from './dto/auth.dto';
+import { LoginDto } from './dto/auth.dto';
 
 export interface GoogleUserPayload {
   googleId: string;
@@ -159,6 +162,66 @@ export class AuthService {
     } catch {
       throw new ForbiddenException('Invalid or expired refresh token');
     }
+  }
+
+  /**
+   * Register a new user with email + password.
+   */
+  async register(dto: RegisterDto): Promise<AuthTokens> {
+    const existing = await this.prisma.user.findFirst({
+      where: { email: dto.email, deletedAt: null },
+    });
+    if (existing) throw new ConflictException('Email already registered');
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const emailDomain = dto.email.split('@')[1];
+    const orgSlug = this.generateSlug(emailDomain || dto.name);
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const org = await tx.organization.create({
+        data: {
+          name: `${dto.name}'s Organization`,
+          slug: orgSlug,
+          domain: emailDomain,
+        },
+      });
+      return tx.user.create({
+        data: {
+          organizationId: org.id,
+          email: dto.email,
+          name: dto.name,
+          passwordHash,
+          role: UserRole.ADMIN,
+          lastLoginAt: new Date(),
+        },
+      });
+    });
+
+    this.logger.log(`New user registered: ${dto.email}`);
+    return this.generateTokens(user);
+  }
+
+  /**
+   * Login with email + password.
+   */
+  async loginWithPassword(dto: LoginDto): Promise<AuthTokens> {
+    const user = await this.prisma.user.findFirst({
+      where: { email: dto.email, deletedAt: null, status: 'ACTIVE' },
+    });
+
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const match = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!match) throw new UnauthorizedException('Invalid credentials');
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    return this.generateTokens(user);
   }
 
   private generateSlug(base: string): string {

@@ -9,6 +9,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  login: (token: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -17,6 +18,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   isLoading: true,
   isAuthenticated: false,
+  login: async () => {},
   logout: () => {},
   refreshUser: async () => {},
 });
@@ -27,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    const token = sessionStorage.getItem('amee_token');
+    const token = sessionStorage.getItem('commitly_token');
     if (token) {
       apiClient.setToken(token);
       fetchUser();
@@ -41,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiClient.get<User>('/auth/me');
       setUser(res.data);
     } catch {
-      sessionStorage.removeItem('amee_token');
+      sessionStorage.removeItem('commitly_token');
       apiClient.clearToken();
       setUser(null);
     } finally {
@@ -49,19 +51,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function login(token: string) {
+    sessionStorage.setItem('commitly_token', token);
+    apiClient.setToken(token);
+    await fetchUser();
+  }
+
   async function refreshUser() {
     await fetchUser();
   }
 
   function logout() {
-    sessionStorage.removeItem('amee_token');
+    sessionStorage.removeItem('commitly_token');
     apiClient.clearToken();
     setUser(null);
     router.push('/login');
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

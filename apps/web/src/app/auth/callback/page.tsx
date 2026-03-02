@@ -46,7 +46,7 @@ function CallbackHandler() {
     }
 
     apiClient.setToken(token);
-    sessionStorage.setItem('amee_token', token);
+    sessionStorage.setItem('commitly_token', token);
     router.replace('/dashboard');
   }, [router, searchParams]);
 
